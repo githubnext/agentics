@@ -2,6 +2,8 @@
 
 A sample family of reusable [GitHub Agentic Workflows](https://github.github.com/gh-aw/).
 
+**[Take the interactive Cracktro tour](cracktro/README.md)** to see which workflows are enabled here and how Issue Triage handles an incomplete bug report.
+
 ## 📂 Available Workflows
 
 ### Maintainer Workflows

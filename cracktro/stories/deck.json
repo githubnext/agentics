@@ -1,0 +1,8 @@
+{
+  "thesis": "Choose a workflow by the changes you are willing to delegate.",
+  "bands": [
+    { "id": "intro", "arc": "An issue arrives. Would you let an agent label it, reply, or both?" },
+    { "id": "story", "arc": "Separate the catalog from enabled workflows, then follow an incomplete issue to the specific actions the sample permits." },
+    { "id": "finale", "arc": "Review the limits, then install the sample with both source and lock file." }
+  ]
+}
