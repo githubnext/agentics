@@ -49,7 +49,8 @@ config: .github/workflows/
 total: 97
 scores: thesis 3, arc 3, focus 3, encoding 3, evidence 3, voice 3, memorability 2
 fingerprint: 48b3c66054b3
+review: 51f23faa-d2b3-4bbc-9d1f-4c17fce04f28
 rubric: 3
-ranked: 2026-12-21
-why: The isolated Issue Triage file against five switches makes the catalog distinction tangible; the narration separates enabled from executed.
-fix: Use juxtaposition and highlight under “Issue Triage is a sample, not an enabled workflow here.”
+ranked: 2026-12-30
+why: The dated sample grid and five named switches distinguish availability from enablement; narration usefully separates enablement from execution.
+fix: Use the unit-chart technique to isolate the disconnected Issue Triage document under “Check what’s enabled, not just what’s available.”

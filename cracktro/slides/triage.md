@@ -42,7 +42,8 @@ devices: predict-reveal, direct-labels, evidence-drill
 total: 100
 scores: thesis 3, arc 3, focus 3, encoding 3, evidence 3, voice 3, memorability 3
 fingerprint: f2fee42e18ee
+review: 51f23faa-d2b3-4bbc-9d1f-4c17fce04f28
 rubric: 3
-ranked: 2026-12-21
-why: The lever bypasses the crossed-out priority flag and connects to one reply while the issue gains its conditional label. The reveal answers the opening dilemma.
-fix: Keep the predict-reveal switch and land on “Ask for details before assigning priority.”
+ranked: 2026-12-30
+why: The lever turning away from a crossed-out urgency flag toward one concrete reply makes restraint memorable, with the fictional case and actual limits clearly distinguished.
+fix: Use the flow-diagram technique to land the final reveal under “Ask for reproduction steps before assigning priority.”

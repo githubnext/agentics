@@ -31,7 +31,8 @@ animation: none
 total: 89.5
 scores: thesis 2, arc 3, focus 3, encoding 3, evidence -, voice 3, memorability 2
 fingerprint: 91390c56ffcf
+review: 51f23faa-d2b3-4bbc-9d1f-4c17fce04f28
 rubric: 3
-ranked: 2026-12-21
-why: The oversized issue tag forks into two recognizable permissions; the question invites a decision without stating a position.
-fix: Use direct labels on the fork under “Decide whether your agent can speak for you.”
+ranked: 2026-12-30
+why: The oversized issue tag branching to a label and a reply makes the trust decision concrete, though the question leaves the argument to narration.
+fix: Use the illustration technique to distinguish permission from possibility under “Decide what an agent may change.”

@@ -42,10 +42,11 @@ continuity: The needs-info tag spans the Markdown source and its generated lock 
 
 #### Rank
 
-total: 84.8
-scores: thesis 3, arc 3, focus 2, encoding 3, evidence 2, voice 2, memorability 2
-fingerprint: 08b343ffd179
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: b56ab52b94e7
+review: 51f23faa-d2b3-4bbc-9d1f-4c17fce04f28
 rubric: 3
-ranked: 2026-12-21
-why: The tag binds source and generated files into a memorable commit pair, but all instructions appear upfront and narration repeats most of them.
-fix: Use progressive reveal under “Set the limits, then commit both files”; explain why compilation must follow each edit.
+ranked: 2026-12-30
+why: The tag binding source and generated files closes the example convincingly, but prominent installation commands compete with the final commitment and the comment cap disappears.
+fix: Use a staged-transition illustration to carry the one-comment limit across both files under “Compile your limits and commit both files.”
