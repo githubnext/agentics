@@ -38,9 +38,8 @@ window.CracktroDeck.slide({
       transition-delay: 0s;
     }
     .next-art { display: block; width: 680px; height: 500px; }
-    .next-file, .next-tag { paint-order: stroke; stroke-width: 5px; }
-    .next-file { fill: var(--ink); stroke: var(--paper); font: 700 39px var(--mono); text-anchor: middle; }
-    .next-tag { fill: var(--paper); stroke: var(--mint); font: 750 46px var(--mono); }
+    .next-file { fill: var(--ink); font: 700 39px var(--mono); text-anchor: middle; }
+    .next-tag { fill: var(--paper); font: 750 46px var(--mono); }
     .next-source { transform: translate(188px, 60px) rotate(-6deg); }
     .next-lock { transform: translate(188px, 60px) rotate(-6deg); opacity: 0; }
     .next-spark { transform: translate(470px, 68px) scale(.72); }
@@ -71,7 +70,9 @@ window.CracktroDeck.slide({
       transform: `translate(${x} ${y}) scale(${r})`, fill: "var(--gold)",
       d: "M0 -1Q.12 -.12 1 0Q.12 .12 0 1Q-.12 .12 -1 0Q-.12 -.12 0 -1Z",
     });
-    const art = s("svg", { class: "next-art", viewBox: "0 0 680 500", role: "img" },
+    // The folded pages and tag are opaque paths, not rectangular label backgrounds.
+    const art = s("svg", { class: "next-art", viewBox: "0 0 680 500", role: "img",
+      "data-cracktro-see-through-text": "ignore" },
       page("next-lock", ".lock.yml", "var(--mint)"),
       page("next-source", ".md", "var(--wire)"),
       s("g", { transform: "translate(126 325) rotate(4)" },
