@@ -32,6 +32,8 @@
   };
   window.CracktroDeck.create({
     scheme: "auto",
+    autoStep: false,
+    sound: false,
     tokens: {
       "--paper": "#121c36", "--sub": "#bdccec",
       "--mint": "#65f2c2", "--gold": "#ffce6c", "--wire": "#839fff",

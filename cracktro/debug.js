@@ -1,5 +1,5 @@
 // Cracktro debug: a dependency-free, namespaced diagnostic logger for the browser and Node.
-// Classic script (works from file://) that defines globalThis.CracktroDebug, and a CommonJS module in Node;
+// ES module defining globalThis.CracktroDebug in browsers and Node;
 // Node ESM code imports it through ../debug.mjs. API, modeled on the `debug` package:
 //   const log = CracktroDebug("cracktro:nav");  log("go %d", n);  log(() => expensive());  if (log.enabled) ...
 // Namespaces are enabled by comma- or space-separated patterns: `*` wildcards and `-` exclusions
@@ -7,7 +7,6 @@
 // or globalThis.DEBUG. Disabled loggers only test a boolean, so leaving calls in hot paths costs almost nothing.
 (root => {
   if (root.CracktroDebug) {
-    if (typeof module === "object" && module?.exports) module.exports = root.CracktroDebug;
     return;
   }
   const isNode = typeof process === "object" && !!process?.versions?.node;
@@ -84,5 +83,4 @@
   createDebug.log = write;
   enable(read());
   root.CracktroDebug = createDebug;
-  if (typeof module === "object" && module?.exports) module.exports = createDebug;
 })(/** @type {any} */ (globalThis));

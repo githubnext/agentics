@@ -485,15 +485,53 @@
       for (const a of alphas) if (a > 0) colors.push(over([r, g, b, a], base));
       return colors;
     };
+    const svgSurface = (/** @type {SVGTextContentElement} */ el) => {
+      const text = el.closest("text"), svg = el.ownerSVGElement, box = textRect(el);
+      if (!text || !svg || !box) return;
+      for (let node = text; node !== svg && node.parentElement; node = node.parentElement) {
+        for (let behind = node.previousElementSibling; behind; behind = behind.previousElementSibling) {
+          if (behind.matches("defs, title, desc, metadata, style, script, clipPath, mask, marker, pattern, symbol")) continue;
+          const s = style(behind);
+          if (s.display === "none" || Number(s.opacity) === 0) continue;
+          const r = behind.getBoundingClientRect();
+          const stroke = s.stroke === "none" ? 0 : parseFloat(s.strokeWidth) || 0;
+          const matrix = behind instanceof SVGGraphicsElement ? behind.getScreenCTM() : null;
+          const pad = stroke * (s.vectorEffect === "non-scaling-stroke" ? 1 :
+            matrix ? Math.max(Math.abs(matrix.a) + Math.abs(matrix.c), Math.abs(matrix.b) + Math.abs(matrix.d)) : 1);
+          if (s.filter !== "none") return null;
+          if (r.right + pad <= box.left || r.left - pad >= box.right || r.bottom + pad <= box.top || r.top - pad >= box.bottom) continue;
+          if (behind instanceof SVGRectElement) {
+            const fill = rgba(s.fill);
+            if (s.visibility !== "visible" || (!stroke && (s.fill === "none" || fill?.[3] === 0 || Number(s.fillOpacity) === 0))) continue;
+            if (fill?.[3] === 1 && s.fillOpacity === "1" && s.opacity === "1" && s.clipPath === "none" &&
+                s.maskImage === "none" && s.mixBlendMode === "normal" && !stroke && matrix) {
+              // A rect (including rounded corners) is convex; all four text corners must be in its fill.
+              const inverse = matrix.inverse();
+              const inside = [box.left, box.right].every(x => [box.top, box.bottom].every(y =>
+                behind.isPointInFill(new DOMPoint(x, y).matrixTransform(inverse))));
+              if (inside) return { paint: fill, parent: node.parentElement };
+            }
+          }
+          return null; // Overlapping paint that cannot establish a uniform surface.
+        }
+      }
+    };
     const textSurface = (/** @type {Element} */ el, /** @type {Element} */ sl, /** @type {number[][]} */ colors) => {
       const cs = style(el), svg = el instanceof SVGTextContentElement;
+      const plate = svg ? svgSurface(el) : undefined;
       let ink = rgba(svg ? cs.fill : cs.color);
       if (ink && svg) ink[3] *= Number(cs.fillOpacity);
       if (ink && ink[3] < 0.05) ink = null;
       let surface = [0, 0, 0, 0], decorated = false;
       for (let n = el; n && n !== stage; n = n.parentElement) {
         const s = style(n);
-        const bg = rgba(s.backgroundColor) ?? [0, 0, 0, 0];
+        if (plate && n === plate.parent) {
+          surface = over(surface, plate.paint);
+          if (ink) ink = over(ink, plate.paint);
+        }
+        // background-clip: text paints the glyphs themselves (gradient text), not a surface behind them
+        const glyphFill = /text/.test(/** @type {any} */ (s).backgroundClip || "") || /text/.test(/** @type {any} */ (s).webkitBackgroundClip || "");
+        const bg = glyphFill ? [0, 0, 0, 0] : rgba(s.backgroundColor) ?? [0, 0, 0, 0];
         const layer = bg[3];
         // Compare the same stack with and without a glyph. Opacity dims the whole subtree, including its panels.
         const opacity = Number(s.opacity);
@@ -501,15 +539,16 @@
           surface = over(surface, bg, opacity);
           if (ink) ink = over(ink, bg, opacity);
         }
-        const border = ["Top", "Right", "Bottom", "Left"].some(side =>
+        // A divider or accent bar (one or two sides) is a rule, not a panel; an outline needs three sides.
+        const border = ["Top", "Right", "Bottom", "Left"].filter(side =>
           parseFloat(/** @type {any} */ (s)[`border${side}Width`]) > 0 &&
           /** @type {any} */ (s)[`border${side}Style`] !== "none" &&
-          !transparent(/** @type {any} */ (s)[`border${side}Color`]));
-        decorated ||= layer > 0 || s.backgroundImage !== "none" || border ||
+          !transparent(/** @type {any} */ (s)[`border${side}Color`])).length >= 3;
+        decorated ||= layer > 0 || s.backgroundImage !== "none" && !glyphFill || border ||
           ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].some(corner => parseFloat(/** @type {any} */ (s)[`border${corner}Radius`]) > 0);
         if (n === sl) break;
       }
-      const contrast = ink && Math.min(...colors.map(c => ratio(over(ink, c), over(surface, c))));
+      const contrast = plate !== null && ink ? Math.min(...colors.map(c => ratio(over(ink, c), over(surface, c)))) : null;
       return { alpha: surface[3], decorated, contrast };
     };
     const opacityToSlide = (/** @type {Element} */ el, /** @type {Element} */ sl) => {
@@ -534,6 +573,15 @@
     const svgStrokeAlpha = (/** @type {Element} */ el, /** @type {Element} */ sl) => {
       const s = style(el), stroke = rgba(s.stroke);
       return s.stroke !== "none" ? (stroke?.[3] ?? 0) * Number(s.strokeOpacity) * opacityToSlide(el, sl) : 0;
+    };
+    const clippedChartViewport = (/** @type {Element} */ el, /** @type {DOMRect} */ mark, /** @type {ReturnType<typeof stageBox>} */ sb) => {
+      const svg = el.closest("svg");
+      if (!(svg instanceof SVGSVGElement) || svg.ownerSVGElement || !svg.hasAttribute("viewBox")) return null;
+      const c = clips(style(svg)), box = svg.getBoundingClientRect();
+      if (!(box.width > 0 && box.height > 0)) return null;
+      if ((c.x && Math.max(box.left - mark.left, mark.right - box.right) > 2 * sb.sx) ||
+          (c.y && Math.max(box.top - mark.top, mark.bottom - box.bottom) > 2 * sb.sy)) return svg;
+      return null;
     };
     const hasTextHalo = (/** @type {Element} */ el) => {
       if (!(el instanceof SVGTextContentElement)) return false;
@@ -749,6 +797,7 @@
       const limit = o.limit ?? 40;
       return {
         ...at,
+        graph: deck.inspectGraph?.(),
         settled,
         stage: [sb.w, sb.h],
         source: bridge.moduleSource(slideOf(p.index).id) ? rel(bridge.moduleSource(slideOf(p.index).id)) : null,
@@ -846,7 +895,13 @@
             (el.localName !== "use" || el.hasAttribute("href") || el.hasAttribute("xlink:href")) &&
             (["canvas", "img", "video", "iframe"].includes(el.localName) || svgPainted(el, sl)))
           .map(el => {
-              const r = el.getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            if (el instanceof SVGGeometryElement && el.closest("[data-cr-chart-mark]") &&
+                !el.closest(".cr-reveal-future, [aria-hidden=true]") && !ignored(el, "overflow") && !anyMotion(el)) {
+              const viewport = clippedChartViewport(el, r, sb);
+              if (viewport) add({ kind: "svg-chart-clipped", severity: "warning", element: eid(el), by: eid(viewport), source: site(el),
+                hint: "fit the chart mark inside its clipping SVG viewport or expand the viewBox" });
+            }
             const stroke = el.namespaceURI === "http://www.w3.org/2000/svg" ? parseFloat(style(el).strokeWidth) / 2 || 0 : 0;
             const fillAlpha = svgFillAlpha(el, sl), strokeAlpha = svgStrokeAlpha(el, sl);
             return {
@@ -913,7 +968,7 @@
         const user = [...sl.querySelectorAll("*")].find(n => { const bg = style(n).backgroundImage; return bg.includes(e.name) || n.getAttribute("src") === name; });
         if (user) add({ kind: "missing-asset", severity: "error", element: eid(user), url: name, status: e.responseStatus, source: site(user) });
       }
-      // source code shown in one colour: ask for agent-written ANSI highlighting (CracktroDeck.ansi)
+      // Source code shown in one colour, excluding line numbers.
       if (settled) for (const el of sl.querySelectorAll("pre, code")) {
         if (el.localName === "code" && el.parentElement?.closest("pre")) continue;
         if (!vis.get(el)?.visible || ignored(el, "highlight")) continue;
@@ -930,7 +985,7 @@
           first ||= n.textContent.trim();
           colors.add(style(p).color);
         }
-        if (colors.size === 1) add({ kind: "unhighlighted-code", severity: "warning", element: eid(el), text: first.slice(0, 40), lines, source: site(el), hint: 'colour the code with ANSI SGR escapes and render it with CracktroDeck.ansi (mechanics-styling.md "Agentic source highlighting"); mark non-code text data-cracktro-highlight="ignore"' });
+        if (colors.size === 1) add({ kind: "unhighlighted-code", severity: "warning", element: eid(el), text: first.slice(0, 40), lines, source: site(el), hint: 'use CracktroDeck.snippet(source, { language }) or ANSI SGR escapes with CracktroDeck.ansi (mechanics-styling.md "Agentic source highlighting"); mark non-code text data-cracktro-highlight="ignore"' });
       }
       // runtime exceptions
       for (const e of bridge.errors) if (e.kind !== "resource") add({ kind: "runtime-error", severity: "error", message: String(e.message).slice(0, 200), ...(e.source && { source: rel(e.source) }) });

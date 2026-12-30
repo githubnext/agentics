@@ -7,6 +7,7 @@
     <meta name="cracktro-people" content="mascots">
     <meta name="cracktro-engines" content="workflow">
     <title>The Agentics</title>
+    <meta name="cracktro-preview-routes" content="%5B%5B%22title%22%2C%7B%22group%22%3A%22intro%22%7D%5D%2C%5B%22inventory%22%2C%7B%22group%22%3A%22story%22%7D%5D%2C%5B%22triage%22%2C%7B%22group%22%3A%22story%22%7D%5D%2C%5B%22next-step%22%2C%7B%22group%22%3A%22finale%22%7D%5D%5D">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <meta name="description" content="Choose a workflow for your repository and see what it can change.">
     <meta property="og:type" content="website">
@@ -53,10 +54,17 @@
       html[data-scheme="dark"] { color-scheme: dark; }
       html[data-scheme="light"] #cracktro-loader { --ld-bg: #f6f8fa; --ld-fg: #1f2328; --ld-muted: #59636e; --ld-accent: #1a7f37; --ld-track: #1f232826; }
     </style>
-    <script>
+    <script type="module">
       (function () {
         var s = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-        var r = /^\/([^/]+)\//.exec(location.pathname), q = function (n) { return r ? n + "@/" + r[1] + "/" : n; };
+        var data = document.documentElement?.dataset;
+        if (!data?.cracktroStorageScope && /^(?:localhost|127(?:\.\d+){3}|\[::1\])$/i.test(location.hostname)) {
+          var identity = location.pathname.replace(/\/index\.html$/, "/") + "\n" + document.title, hash = 2166136261;
+          for (var c of identity) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
+          data.cracktroStorageScope = "local/" + (hash >>> 0).toString(16);
+        }
+        var r = data?.cracktroStorageScope ? "/" + data.cracktroStorageScope + "/" : location.pathname.replace(/[^/]*$/, "");
+        var q = function (n) { return r && r !== "/" ? n + "@" + r : n; };
         try {
           var p = localStorage.getItem(q("aw-scheme"));
           if (p === "light" || p === "dark") s = p;
@@ -107,14 +115,21 @@
       <p class="ld-note">Loading the talk…</p>
       <p class="ld-error">The talk could not start. Reload the page to try again.</p>
     </div>
-    <script>
+    <script type="module">
       (function () {
         var l = document.getElementById("cracktro-loader");
         var p = function (k) {
           var v = new URLSearchParams(location.hash.slice(1)).get(k);
           return v != null ? v : new URLSearchParams(location.search).get(k);
         };
-        var r = /^\/([^/]+)\//.exec(location.pathname), q = function (n) { return r ? n + "@/" + r[1] + "/" : n; };
+        var data = document.documentElement?.dataset;
+        if (!data?.cracktroStorageScope && /^(?:localhost|127(?:\.\d+){3}|\[::1\])$/i.test(location.hostname)) {
+          var identity = location.pathname.replace(/\/index\.html$/, "/") + "\n" + document.title, hash = 2166136261;
+          for (var c of identity) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
+          data.cracktroStorageScope = "local/" + (hash >>> 0).toString(16);
+        }
+        var r = data?.cracktroStorageScope ? "/" + data.cracktroStorageScope + "/" : location.pathname.replace(/[^/]*$/, "");
+        var q = function (n) { return r && r !== "/" ? n + "@" + r : n; };
         try {
           var m = JSON.parse(localStorage.getItem(q("aw-loader")) || "null"), s = m && m.skins;
           var t = (s && (s[p("skin")] || s[localStorage.getItem(q("aw-skin"))] || s[m.default])) || {};
@@ -128,12 +143,12 @@
         });
       })();
     </script>
-    <script defer src="./runtime.js"></script>
-    <script defer src="./captions.js"></script>
-    <script defer src="./deck/title.js"></script>
-    <script defer src="./deck/inventory.js"></script>
-    <script defer src="./deck/triage.js"></script>
-    <script defer src="./deck/next-step.js"></script>
-    <script defer src="./deck.js"></script>
+    <script type="module" src="./runtime.js"></script>
+    <script type="module" src="./captions.js"></script>
+    <script type="module" src="./deck/title.js"></script>
+    <script type="module" src="./deck/inventory.js"></script>
+    <script type="module" src="./deck/triage.js"></script>
+    <script type="module" src="./deck/next-step.js"></script>
+    <script type="module" src="./deck.js"></script>
   </body>
 </html>

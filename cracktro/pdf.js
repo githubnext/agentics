@@ -119,7 +119,12 @@
         out.removeAttribute("xlink:href");
         out.setAttribute("href", abs);
       }
-    } else if (tag === "input" || tag === "textarea") out.setAttribute("value", /** @type {HTMLInputElement} */ el.value);
+    } else if (tag === "input" || tag === "textarea") {
+      const input = /** @type {HTMLInputElement | HTMLTextAreaElement} */ el;
+      out.setAttribute("value", input.value);
+      if (input instanceof HTMLInputElement && (input.type === "checkbox" || input.type === "radio"))
+        out.toggleAttribute("checked", input.checked);
+    } else if (tag === "option") out.toggleAttribute("selected", /** @type {HTMLOptionElement} */ el.selected);
     for (const pe of ["before", "after"]) {
       const pcs = getComputedStyle(el, `::${pe}`),
         content = pcs.getPropertyValue("content");
@@ -135,8 +140,7 @@
     return out;
   }
 
-  // data URLs, fetched once per export (fonts and images are the deck's own files; a failure leaves the URL, so that
-  // image or face falls back instead of failing the export)
+  // Cache successful reads only, so a missing asset can be repaired and retried.
   const cache = new Map();
   /** @param {string} url @returns {Promise<string | null>} */
   const dataUrl = url => {
@@ -161,31 +165,58 @@
       );
     return cache.get(url);
   };
-  // the page's @font-face rules with their files inlined: an SVG image may not load fonts by URL
-  let faces = null;
-  const fontCss = () =>
-    (faces ??= (async () => {
-      const rules = [];
-      const walk = (list, base) => {
-        for (const r of list) {
-          if (r instanceof CSSFontFaceRule) rules.push({ text: r.cssText, base });
-          else if (r instanceof CSSImportRule && r.styleSheet) walk(safeRules(r.styleSheet), r.styleSheet.href || base);
-        }
-      };
-      for (const sheet of document.styleSheets) walk(safeRules(sheet), sheet.href || document.baseURI);
-      const out = await Promise.all(
-        rules.map(async ({ text, base }) => {
-          const urls = [...text.matchAll(/url\((["']?)(.*?)\1\)/g)];
-          for (const [all, , u] of urls) {
-            if (u.startsWith("data:")) continue;
-            const d = await dataUrl(new URL(u, base).href);
-            if (d) text = text.replace(all, `url("${d}")`);
+  // Re-read the rules: a snapshot can precede deck creation or a skin change.
+  const bundled = new Map([["MonaSansVF.woff2", "MonaSans"], ["MonaspaceNeonVF.woff", "MonaspaceNeon"]]);
+  const fontRules = () => {
+    const rules = [];
+    const walk = (list, base) => {
+      for (const r of list) {
+        if (r instanceof CSSFontFaceRule) {
+          const urls = [];
+          for (const [token, , src] of r.cssText.matchAll(/url\((["']?)(.*?)\1\)/g)) {
+            if (src.startsWith("data:")) continue;
+            const url = new URL(src, base);
+            urls.push({ token, url, key: bundled.get(url.pathname.split("/").pop()) });
           }
-          return text;
-        })
-      );
-      return out.join("\n");
-    })());
+          rules.push({ text: r.cssText, urls });
+        } else if (r instanceof CSSImportRule && r.styleSheet) walk(safeRules(r.styleSheet), r.styleSheet.href || base);
+      }
+    };
+    for (const sheet of document.styleSheets) walk(safeRules(sheet), sheet.href || document.baseURI);
+    return rules;
+  };
+  // SVG images cannot load external web fonts.
+  const fontCss = async () => {
+    const out = await Promise.all(fontRules().map(async ({ text, urls }) => {
+      for (const { token, url } of urls) {
+        const d = await dataUrl(url.href);
+        if (d) text = text.replace(token, `url("${d}")`);
+      }
+      return text;
+    }));
+    return out.join("\n");
+  };
+  // PDF 1.4 needs TrueType programs, not WOFF containers. Load each configured
+  // face once for the whole PDF, never for a standalone slide snapshot.
+  const pdfFonts = async () => {
+    const sources = new Map();
+    for (const { urls } of fontRules()) {
+      for (const { key, url } of urls) if (key) sources.set(key, url);
+    }
+    return Promise.all([...sources].map(async ([key, source]) => {
+      if (!await dataUrl(source.href)) throw new Error(`could not embed font ${key}; serve the deck over HTTP and check ${source.pathname}`);
+      const url = new URL(`${key}VF.pdf.json`, source);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`could not embed ${key}: ${url.pathname} (${response.status}); refresh the deck with scaffold.mjs`);
+      const f = await response.json();
+      if (typeof f.name !== "string" || !/^[A-Za-z-]+$/.test(f.name) || !Array.isArray(f.bbox) || f.bbox.length !== 4 ||
+          !Array.isArray(f.widths) || f.widths.length !== 224 ||
+          typeof f.data !== "string" || !f.data || !(f.length > 0) ||
+          ![f.flags, f.ascent, f.descent, f.capHeight, f.length, ...f.bbox, ...f.widths].every(Number.isSafeInteger))
+        throw new Error(`invalid PDF font metrics for ${key}`);
+      return { ...f, key, data: Uint8Array.from(atob(f.data), c => c.charCodeAt(0)) };
+    }));
+  };
   /** @param {CSSStyleSheet} s */
   const safeRules = s => {
     try {
@@ -243,7 +274,8 @@
       svg.firstChild.append(...defs);
       wrap.append(svg);
     }
-    style.textContent = `${await fontCss()}\n*,*::before,*::after{animation:none!important;transition:none!important}\n${ctx.css}`;
+    const fonts = await fontCss();
+    style.textContent = `${fonts}\n*,*::before,*::after{animation:none!important;transition:none!important}\n${ctx.css}`;
     const replacements = new Map();
     for (const u of ctx.urls) {
       const d = await dataUrl(u);
@@ -288,7 +320,7 @@
           img.onerror = failed;
         })
     );
-    if (ctx.raster || ctx.urls.size) await settle(img, width, height);
+    if (fonts || ctx.raster || ctx.urls.size) await settle(img, width, height);
     return img;
   }
 
@@ -348,7 +380,7 @@
    * One PDF from JPEG pages: each page shows its image edge to edge (16:9 pages are 960 x 540 pt, the 13.33 x 7.5 in
    * widescreen slide size) and gets an outline entry with its title.
    * @param {{ jpeg: Uint8Array, width: number, height: number, title?: string }[]} pages
-   * @param {{ title?: string }} [meta]
+   * @param {{ title?: string, fonts?: Awaited<ReturnType<typeof pdfFonts>> }} [meta]
    * @returns {Blob}
    */
   function build(pages, meta = {}) {
@@ -374,7 +406,10 @@
     put("%PDF-1.4\n");
     put(new Uint8Array([37, 0xe2, 0xe3, 0xcf, 0xd3, 10])); // binary marker: TextEncoder would widen high bytes
     const n = pages.length,
-      P = i => 5 + i * 4; // page i: page, contents, image, outline item
+      P = i => 5 + i * 4, // page i: page, contents, image, outline item
+      fonts = meta.fonts || [],
+      F = i => P(n) + i * 3, // font, descriptor, compressed TrueType program
+      resources = fonts.length ? ` /Font << ${fonts.map((f, i) => `/${f.key} ${F(i)} 0 R`).join(" ")} >>` : "";
     obj(1, `<< /Type /Catalog /Pages 2 0 R${n ? " /Outlines 4 0 R /PageMode /UseOutlines" : ""} >>`);
     obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${P(i)} 0 R`).join(" ")}] /Count ${n} >>`);
     obj(3, `<< /Title ${pdfText(meta.title || "")} /Producer ${pdfText("Cracktro")} /CreationDate ${pdfDate()} >>`);
@@ -384,12 +419,18 @@
         pw = 960,
         ph = +((960 * p.height) / p.width).toFixed(2),
         draw = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
-      obj(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`);
+      obj(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${id + 2} 0 R >>${resources} >> /Contents ${id + 1} 0 R >>`);
       obj(id + 1, `<< /Length ${draw.length} >>`, draw);
       obj(id + 2, `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>`, p.jpeg);
       obj(id + 3, `<< /Title ${pdfText(p.title || `Slide ${i + 1}`)} /Parent 4 0 R${i ? ` /Prev ${P(i - 1) + 3} 0 R` : ""}${i < n - 1 ? ` /Next ${P(i + 1) + 3} 0 R` : ""} /Dest [${id} 0 R /Fit] >>`);
     });
-    const size = 5 + n * 4,
+    fonts.forEach((f, i) => {
+      const id = F(i);
+      obj(id, `<< /Type /Font /Subtype /TrueType /BaseFont /${f.name} /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [${f.widths.join(" ")}] /FontDescriptor ${id + 1} 0 R >>`);
+      obj(id + 1, `<< /Type /FontDescriptor /FontName /${f.name} /Flags ${f.flags} /FontBBox [${f.bbox.join(" ")}] /ItalicAngle 0 /Ascent ${f.ascent} /Descent ${f.descent} /CapHeight ${f.capHeight} /StemV 80 /FontFile2 ${id + 2} 0 R >>`);
+      obj(id + 2, `<< /Length ${f.data.length} /Length1 ${f.length} /Filter /FlateDecode >>`, f.data);
+    });
+    const size = F(fonts.length),
       xref = len;
     let table = `xref\n0 ${size}\n0000000000 65535 f \n`;
     for (let i = 1; i < size; i++) table += `${String(offs[i]).padStart(10, "0")} 00000 n \n`;
@@ -397,5 +438,5 @@
     return new Blob(parts, { type: "application/pdf" });
   }
 
-  window.CracktroPdf = { picture, jpeg, build };
+  window.CracktroPdf = { picture, jpeg, pdfFonts, build };
 })();
