@@ -2,18 +2,22 @@
 
 #### Summary
 
-Install gh-aw if needed, then add Issue Triage with the wizard. Choose the allowed labels and comment limit, compile your edits and commit both files together.
+Choose what Issue Triage can write in Markdown. Recompile after each edit and commit both files so GitHub Actions runs the limits you reviewed.
 
 #### Keywords
 
-Issue Triage, gh-aw, gh aw add-wizard, needs-info, safe-outputs, gh aw compile, lock file
+Issue Triage, gh-aw, gh aw add-wizard, needs-info, safe-outputs, comment limit, gh aw compile, lock file, GitHub Actions
 
 #### Captions
 
-- How do I get that same response to “Export crashes” in my repository?
-- Install the gh-aw extension for GitHub CLI if you need it. Run the Issue Triage wizard in your repository.
-- Can I let it use needs-info but limit how often it comments?
-- Yes. Check that the label exists, then allow it and set the comment limit in the Markdown file. Compile your edits and commit both files together.
+- For “Export crashes”, would you give the agent room for two replies?
+- I’d keep it to one. The reporter can send the steps and the error message together, without a second notification.
+- If I change my mind later, is editing the source enough?
+- No. Actions would still have the old instructions. Recompiling puts your new cap into the workflow that runs, so reviewers can check the two files side by side.
+
+#### Steps
+
+- Reveal the generated lock file beside the Markdown source. The shared needs-info tag shows why both files belong in the same commit.
 
 #### Reading
 
@@ -22,9 +26,9 @@ Issue Triage, gh-aw, gh aw add-wizard, needs-info, safe-outputs, gh aw compile, 
   {"type":"code","text":"gh extension install github/gh-aw"},
   {"type":"text","text":"From your repository, run the Issue Triage wizard:"},
   {"type":"code","text":"gh aw add-wizard githubnext/agentics/issue-triage"},
-  {"type":"text","text":"Check that the needs-info label exists in your repository. In the Markdown workflow, allow that label and set the comment limit under safe-outputs. After editing, run:"},
+  {"type":"text","text":"How many comments should triage be able to post per run? The sample allows one, enough to ask the reporter of “Export crashes” for steps and an error message. Set your limit under safe-outputs in the Markdown workflow. Allow needs-info only if that label exists in your repository. After each edit, run:"},
   {"type":"code","text":"gh aw compile"},
-  {"type":"text","text":"Commit the Markdown source (.md) and the generated lock file (.lock.yml) together to the default branch. Review the triage report on the next new or reopened issue."}
+  {"type":"text","text":"GitHub Actions runs the generated lock file (.lock.yml), not the Markdown source (.md). Compiling carries your changes into that workflow. Commit both files together to the default branch. Review the triage report on the next new or reopened issue."}
 ]
 
 #### Visualization
@@ -33,6 +37,7 @@ slide-type: guide
 techniques: illustration, code-listing
 composition: juxtaposed
 animation: staged-transition
+devices: predict-reveal, evidence-drill
 continuity: The needs-info tag spans the Markdown source and its generated lock file, tying the example issue to the two files maintainers commit together.
 
 #### Rank
